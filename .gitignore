@@ -1,43 +1,35 @@
-# Local build outputs
+# Local dependencies and generated files
 __pycache__/
 *.py[cod]
-*.spec
 .venv/
 venv/
-dist/
-build/staging/
-build/work/
-output/
 *.log
+.env
+.env.*
+!*.env.example
 *.pfx
 *.p12
 *.pem
 *.key
-.env
-.env.*
-!*.env.example
+*.exe
+*.dll
+*.so
+*.dylib
+*.zip
+*.spec
+/target/
+/native/drawing_raster/target/
 
-# Local size-audit evidence
-quality/onefile_size/
-
-# Tracked lightweight spec and candidate-only outputs
-!build/onefile_lightweight.spec
-build/lightwork/
-dist_lightweight/
-
-# Compression experiment outputs
-!build/onefile_upx.spec
-build/compression_work/
-dist_compression/
-
-# R20 local comparison and approval evidence
-quality/onefile_selection/
-
-# Development-only evidence and local build work (not product source)
+# Local build, QA and documentation (not published source)
+/build/
+/dist/
+/dist_*/
+/output/
 /quality/
 /candidates/
 /source_snapshots/
-/build/pyinstaller_work/
-/build/pyinstaller_spec/
-
-/native/drawing_raster/target/
+/docs/
+/*.cmd
+/R*_WINDOWS_QA_CHECKLIST.md
+/THIRD_PARTY_NOTICE.md
+/native/drawing_raster/README.md
