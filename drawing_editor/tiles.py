@@ -11,6 +11,7 @@ from typing import Callable
 import fitz
 from PIL import Image
 from .raster_buffer import blank_stripe, pack_png_rows
+from .rust_raster import pack_png_rows_native
 
 
 def _check(cancelled):
@@ -161,16 +162,21 @@ def save_png_tiled(page, stream, width, height, dpi, *, progress=None,
         if first >= last:
             continue
         rows = last - first
+        encoded_rows = None
         if transparent:
-            # MuPDF samples are premultiplied (RGBa); PNG requires straight
-            # RGBA. Pillow's native conversion avoids dark translucent ink.
-            # Alpha is unchanged; integer RGB rounding can differ from
-            # MuPDF's native PNG encoder by one component value.
-            with Image.frombytes('RGBa', (full_width, y1-y0), stripe) as premultiplied:
-                with premultiplied.convert('RGBA') as straight:
-                    stripe = straight.tobytes()
-        encoded_rows = pack_png_rows(stripe, full_width, channels, left,
-                                     first-y0, rows, rowbytes)
+            # Only convert the pixels emitted to PNG. The native path matches
+            # Pillow's RGBa to RGBA rounding and preserves every alpha byte.
+            encoded_rows = pack_png_rows_native(
+                stripe, full_width, channels, left, first-y0, rows, rowbytes,
+                premultiplied=True,
+            )
+            if encoded_rows is None:
+                with Image.frombytes('RGBa', (full_width, y1-y0), stripe) as premultiplied:
+                    with premultiplied.convert('RGBA') as straight:
+                        stripe = straight.tobytes()
+        if encoded_rows is None:
+            encoded_rows = pack_png_rows(stripe, full_width, channels, left,
+                                         first-y0, rows, rowbytes)
         compressed = enc.compress(encoded_rows)
         if compressed:
             chunks.append(compressed)

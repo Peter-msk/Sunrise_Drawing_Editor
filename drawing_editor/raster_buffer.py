@@ -1,6 +1,8 @@
 """Lossless bounded raster-buffer helpers; no geometry or compression changes."""
 from PIL import ImageChops
 
+from .rust_raster import pack_png_rows_native
+
 
 def colored_bbox(image):
     # Invert is exactly 255 - channel, equal to abs(channel - 255).
@@ -23,6 +25,13 @@ def blank_stripe(size, transparent):
 
 
 def pack_png_rows(stripe, full_width, channels, left, top_offset, rows, rowbytes):
+    native = pack_png_rows_native(stripe, full_width, channels, left, top_offset, rows, rowbytes)
+    if native is not None:
+        return native
+    return _pack_png_rows_python(stripe, full_width, channels, left, top_offset, rows, rowbytes)
+
+
+def _pack_png_rows_python(stripe, full_width, channels, left, top_offset, rows, rowbytes):
     # Each row starts with the unchanged PNG filter byte 0.
     encoded = bytearray((rowbytes + 1) * rows)
     source = memoryview(stripe)

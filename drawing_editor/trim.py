@@ -9,32 +9,16 @@ import tempfile
 
 from PIL import Image
 
+from .raster_buffer import colored_bbox as _colored_bbox
+from .rust_raster import scan_ink_native
 from .tiles import raster_stripes, save_png_tiled
 
 
-from .raster_buffer import colored_bbox as _colored_bbox
-
-def image_ink_bbox(image):
-    """Visible content bbox: preserve white ink on a transparent canvas.
-
-    If some pixels are transparent, alpha distinguishes opaque white artwork
-    from empty paper. For a fully painted (opaque) white page, color difference
-    is required instead, so the surrounding white sheet can still be cropped.
-    """
-    if image.mode == 'RGBA':
-        alpha = image.getchannel('A')
-        try:
-            partially_clear = alpha.getextrema()[0] < 255
-            bbox = alpha.getbbox() if partially_clear else _colored_bbox(image)
-        finally:
-            alpha.close()
-    else:
-        bbox = _colored_bbox(image)
-    if not bbox or bbox == (0, 0, image.width, image.height):
-        return None
-    if bbox[2] - bbox[0] < image.width * .15 or bbox[3] - bbox[1] < image.height * .15:
-        return None
-    return bbox
+def pixel_ink_bbox(pixels, width, height, *, transparent):
+    """Apply the same crop rules to a complete, tightly packed pixmap."""
+    bounds = _ContentBounds(width, transparent)
+    bounds.add_stripe(pixels, 0, height)
+    return bounds.crop(height)
 
 
 def _union(existing, incoming, y_offset):
@@ -63,31 +47,51 @@ def find_content_crop(page, full_width: int, full_height: int, *,
     if (rect.is_empty or rect.width <= 0 or rect.height <= 0 or
             full_width <= 0 or full_height <= 0):
         return None
-    alpha_bbox = color_bbox = None
-    partially_clear = False
+    bounds = _ContentBounds(full_width, transparent)
     for y0, y1, stripe in raster_stripes(page, full_width, full_height,
                                          transparent=transparent, progress=progress,
                                          cancelled=cancelled):
-        image = Image.frombytes('RGBA' if transparent else 'RGB', (full_width, y1-y0), stripe)
-        try:
-            if transparent:
-                alpha = image.getchannel('A')
-                try:
-                    if alpha.getextrema()[0] < 255:
-                        partially_clear = True
-                    alpha_bbox = _union(alpha_bbox, alpha.getbbox(), y0)
-                finally:
-                    alpha.close()
-            if not partially_clear:
-                color_bbox = _union(color_bbox, _colored_bbox(image), y0)
-        finally:
-            image.close()
-    bbox = alpha_bbox if partially_clear else color_bbox
-    if not bbox or bbox == (0, 0, full_width, full_height):
-        return None
-    if bbox[2] - bbox[0] < full_width * .15 or bbox[3] - bbox[1] < full_height * .15:
-        return None
-    return bbox
+        bounds.add_stripe(stripe, y0, y1)
+    return bounds.crop(full_height)
+
+
+def _scan_stripe_python(stripe, width, rows, transparent, skip_color):
+    with Image.frombytes('RGBA' if transparent else 'RGB', (width, rows), stripe) as image:
+        alpha_bbox = None
+        partially_clear = False
+        if transparent:
+            with image.getchannel('A') as alpha:
+                partially_clear = alpha.getextrema()[0] < 255
+                alpha_bbox = alpha.getbbox()
+        color_bbox = None if skip_color or partially_clear else _colored_bbox(image)
+    return alpha_bbox, color_bbox, partially_clear
+
+
+class _ContentBounds:
+    def __init__(self, width, transparent):
+        self.width = width
+        self.transparent = transparent
+        self.alpha = None
+        self.color = None
+        self.partially_clear = False
+
+    def add_stripe(self, stripe, first, last):
+        args = (stripe, self.width, last - first, self.transparent, self.partially_clear)
+        result = scan_ink_native(*args)
+        if result is None:
+            result = _scan_stripe_python(*args)
+        alpha, color, partially_clear = result
+        self.alpha = _union(self.alpha, alpha, first)
+        self.color = _union(self.color, color, first)
+        self.partially_clear |= partially_clear
+
+    def crop(self, height):
+        bbox = self.alpha if self.partially_clear else self.color
+        if (not bbox or bbox == (0, 0, self.width, height)
+                or bbox[2] - bbox[0] < self.width * .15
+                or bbox[3] - bbox[1] < height * .15):
+            return None
+        return bbox
 
 
 def save_png_tiled_crop_single_pass(page, stream, full_width: int,
@@ -103,8 +107,7 @@ def save_png_tiled_crop_single_pass(page, stream, full_width: int,
     """
     if full_width <= 0 or full_height <= 0:
         raise ValueError('Invalid source dimensions')
-    alpha_bbox = color_bbox = None
-    partially_clear = False
+    bounds = _ContentBounds(full_width, transparent)
     parts = []
     with tempfile.TemporaryFile(mode='w+b', prefix='.drawing-rgba-' if transparent else '.drawing-rgb-',
                                 dir=scratch_dir) as raw:
@@ -117,25 +120,8 @@ def save_png_tiled_crop_single_pass(page, stream, full_width: int,
                 raise InterruptedError('이미지 추출이 취소되었습니다.')
             raw.write(stripe)
             parts.append((y0, y1, len(stripe)))
-            image = Image.frombytes('RGBA' if transparent else 'RGB', (full_width, y1-y0), stripe)
-            try:
-                if transparent:
-                    alpha = image.getchannel('A')
-                    try:
-                        if alpha.getextrema()[0] < 255:
-                            partially_clear = True
-                        alpha_bbox = _union(alpha_bbox, alpha.getbbox(), y0)
-                    finally:
-                        alpha.close()
-                if not partially_clear:
-                    color_bbox = _union(color_bbox, _colored_bbox(image), y0)
-            finally:
-                image.close()
-        bbox = alpha_bbox if partially_clear else color_bbox
-        if (not bbox or bbox == (0, 0, full_width, full_height)
-                or bbox[2]-bbox[0] < full_width * .15
-                or bbox[3]-bbox[1] < full_height * .15):
-            bbox = None
+            bounds.add_stripe(stripe, y0, y1)
+        bbox = bounds.crop(full_height)
         if bbox is None:
             left = top = 0
             width, height = full_width, full_height

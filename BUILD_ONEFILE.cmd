@@ -112,6 +112,11 @@ if exist "build\staging\Sunrise Drawing Editor.exe" goto :failed
 
 if exist "build\staging\PLAN.json" del /q "build\staging\PLAN.json"
 if exist "build\staging\FUNCTIONAL_QA.json" del /q "build\staging\FUNCTIONAL_QA.json"
+if "%BUILD_DRAWING_RUST%"=="1" (
+    echo [INFO] Building optional Rust PNG scanline DLL.
+    cargo build --release --locked --manifest-path "native\drawing_raster\Cargo.toml" --target-dir "native\drawing_raster\target"
+    if errorlevel 1 goto :failed
+)
 %PY_RUN% -m PyInstaller --noconfirm --clean ^
     --distpath "%CD%\build\staging" ^
     --workpath "%CD%\build\pyinstaller_work" ^

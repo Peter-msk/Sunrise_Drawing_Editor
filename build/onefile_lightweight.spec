@@ -2,6 +2,7 @@
 # PyInstaller 6.x: use the same dependency scope as BUILD_ONEFILE.cmd.
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -17,8 +18,15 @@ parser.add_argument('--profile', choices=PROFILES, required=True)
 parser.add_argument('--plan', type=Path, required=True)
 args = parser.parse_args()
 
+native_binaries = []
+if os.environ.get('BUILD_DRAWING_RUST') == '1':
+    rust_dll = root / 'native' / 'drawing_raster' / 'target' / 'release' / 'sunrise_drawing_raster.dll'
+    if not rust_dll.is_file():
+        raise FileNotFoundError(f'Rust raster DLL missing: {rust_dll}')
+    native_binaries.append((str(rust_dll), 'drawing_editor'))
+
 a = Analysis(
-    [str(root / 'main.py')], pathex=[str(root)], binaries=[],
+    [str(root / 'main.py')], pathex=[str(root)], binaries=native_binaries,
     datas=[(str(root / 'assets'), 'assets')],
     hiddenimports=['ezdxf.addons.drawing.pymupdf',
                    'ezdxf.addons.drawing.recorder', 'ezdxf.addons.odafc'],
@@ -37,7 +45,7 @@ if args.profile in ('lean', 'pyz'):
     a.binaries, extra_removed, blocked_qt = prune_qt(a.binaries)
     removed_binaries += extra_removed
 with args.plan.open('x', encoding='utf-8') as report:
-    json.dump({'profile': args.profile, 'removed': removed_binaries + removed_datas,
+    json.dump({'profile': args.profile, 'rust_raster_requested': bool(native_binaries), 'removed': removed_binaries + removed_datas,
                'graph_excludes': (list(LEAN_EXCLUDES) if args.profile in ('lean', 'pyz') else [])
                                  + (list(PYZ_EXCLUDES) if args.profile == 'pyz' else []),
                'pure_module_names': sorted(entry[0] for entry in a.pure),

@@ -1,3 +1,15 @@
+## Sunrise Drawing Editor v1.7.0
+
+온맵 PDF와 CAD 도면에서 필요한 레이어·페이지·영역을 선택해 보고서용 이미지와 지원되는 벡터 형식으로 내보내는 Windows 프로그램입니다.
+
+- 대용량 PNG 저장 시 픽셀 행 처리와 여백 탐색을 개선했습니다.
+- 투명 배경의 대용량 PNG는 저장 영역에 필요한 픽셀만 변환합니다.
+- 실제 온맵 도엽에서 300 DPI 투명 PNG 결과가 이전 처리 경로와 일치함을 확인했습니다.
+
+[Windows 다운로드](https://github.com/Peter-msk/Sunrise_Drawing_Editor/releases/tag/v1.7.0) · [업데이트 안내](notice.txt)
+
+소스에서 빌드하려면 [Windows CMD 빌드 안내](native/drawing_raster/README.md)를 참고하세요. 아래 항목은 이전 버전 기록입니다.
+
 ## v1.6.0 R19 — 최종 통합 소스 후보 (2026-11-27)
 
 - 기존 테스트 전체 재실행 및 정사각형·가로·세로·회전 PDF와 DXF 원·호·선의 복합 도면 검증을 추가했습니다.
@@ -72,7 +84,7 @@
 
 # Sunrise Drawing Editor
 
-**도면 레이어 선택 및 고품질 추출 전문 프로그램 · v1.6.0**
+**도면 레이어 선택 및 고품질 추출 전문 프로그램 · v1.7.0**
 
 ![Sunrise Drawing Editor](assets/app.svg)
 
@@ -114,7 +126,7 @@ Sunrise Drawing Editor는 환경영향평가, 설계 및 GIS 업무에 사용하
 
 ## 실행 방법
 
-[프로그램 다운로드(Releases)](https://github.com/Peter-msk/Sunrise_Drawing_Editor/releases)에서 공개된 Windows 실행파일을 확인할 수 있습니다. v1.6.0은 통합 소스 후보입니다. 실제 Windows EXE 및 업데이트 검증 후에만 배포합니다.
+[프로그램 다운로드(Releases)](https://github.com/Peter-msk/Sunrise_Drawing_Editor/releases)에서 공개된 Windows 실행파일을 확인할 수 있습니다. v1.7.0 실행 파일은 Releases에서 확인할 수 있습니다.
 
 소스로 실행하려면 [최신 소스 ZIP](https://github.com/Peter-msk/Sunrise_Drawing_Editor/archive/refs/heads/main.zip)을 내려받아 압축을 해제합니다. Python 3.11 이상이 설치된 Windows에서 처음에는 `INSTALL_AND_RUN.cmd`, 이후에는 `RUN.cmd`를 실행합니다.
 

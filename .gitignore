@@ -39,3 +39,5 @@ quality/onefile_selection/
 /source_snapshots/
 /build/pyinstaller_work/
 /build/pyinstaller_spec/
+
+/native/drawing_raster/target/

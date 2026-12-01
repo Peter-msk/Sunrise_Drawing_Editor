@@ -19,7 +19,7 @@ from ezdxf.addons.drawing import Frontend, RenderContext, layout as cad_layout, 
 from ezdxf.addons.drawing.config import Configuration, BackgroundPolicy, ColorPolicy
 from PIL import Image
 from .tiles import save_png_tiled, save_jpg_tiled
-from .trim import (find_content_crop, image_ink_bbox,
+from .trim import (find_content_crop, pixel_ink_bbox,
                    save_png_tiled_crop_single_pass)
 from .cad_spatial import CADGridIndex
 from .cad_selective import VisibleDXFSource, SelectiveDXFUnsupported, SelectiveDXFCancelled
@@ -1253,12 +1253,10 @@ class DrawingDocument:
                                 # Fast, exact trim from the same raster as the
                                 # original export. No redundant PDF re-render and
                                 # no vector anti-aliasing changes at clip borders.
-                                channels = 'RGBA' if opts.background=='transparent' else 'RGB'
-                                image = Image.frombytes(channels,(pix.width,pix.height),pix.samples)
-                                try:
-                                    trim = image_ink_bbox(image)
-                                finally:
-                                    image.close()
+                                trim = pixel_ink_bbox(
+                                    pix.samples, pix.width, pix.height,
+                                    transparent=opts.background == 'transparent',
+                                )
                                 if trim:
                                     # PyMuPDF RGBA pixmap samples are premultiplied.
                                     # Saving them through Pillow darkens soft alpha

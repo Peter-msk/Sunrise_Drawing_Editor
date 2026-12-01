@@ -33,6 +33,19 @@ def main():
     # Deterministic onefile smoke gate: initialize the packaged Qt / image/CAD
     # dependencies without starting the GUI event loop or contacting a server.
     if '--self-test' in sys.argv:
+        import os
+        if os.environ.get('BUILD_DRAWING_RUST') == '1':
+            from drawing_editor.rust_raster import pack_png_rows_native, scan_ink_native
+            if pack_png_rows_native(b'\x00\x80\xff', 1, 3, 0, 0, 1, 3) != b'\x00\x00\x80\xff':
+                return 2
+            alpha_row = pack_png_rows_native(
+                b'\x01\x40\x80\x80', 1, 4, 0, 0, 1, 4, premultiplied=True,
+            )
+            if alpha_row != b'\x00\x01\x7f\xff\x80':
+                return 2
+            ink = scan_ink_native(b'\xff\xff\xff\x00\x80\xff', 2, 1, False, False)
+            if ink != (None, (1, 0, 2, 1), False):
+                return 2
         from drawing_editor.window import DrawingWindow
         import fitz, ezdxf
         from PIL import Image

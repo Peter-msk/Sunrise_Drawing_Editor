@@ -1,0 +1,9 @@
+[package]
+name = "sunrise_drawing_raster"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
